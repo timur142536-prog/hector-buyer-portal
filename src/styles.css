@@ -487,9 +487,10 @@ h1 {
 }
 .list-heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
   margin-bottom: 5px;
 }
 .products h2 {
