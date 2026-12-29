@@ -100,7 +100,7 @@ export function App() {
       </main>
       {item && <Inspect item={item} view={view} onInspect={onInspect} onClose={onClose} />}
       {panel === 'buyer' && <Buyer onClose={onClose} />}
-      {panel === 'progress' && <Progress view={view} onDemo={onDemo} onClose={onClose} />}
+      {panel === 'progress' && <Progress view={view} onInspect={onInspect} onClose={onClose} />}
       {panel === 'demo' && <Scenarios scenario={scenario} onApply={apply} onClose={onClose} />}
     </div>
   )

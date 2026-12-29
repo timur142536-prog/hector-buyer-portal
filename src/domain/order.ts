@@ -29,6 +29,7 @@ function readLine(raw: RawLine): Line {
     lineTotalKopecks,
     shippingEta,
   } = raw
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Проверьте номер позиции')
   if (!Number.isSafeInteger(quantity) || quantity <= 0 || !clientName || !unit) {
     throw new Error('Проверьте количество и название позиции ' + id)
   }
@@ -78,6 +79,7 @@ export function readOrder(data: typeof fixture) {
   if (
     new Set(items.map((item) => item.id)).size !== items.length ||
     data.currency !== 'RUB' ||
+    !Number.isSafeInteger(data.totalKopecks) ||
     items.length !== data.totalCount ||
     offers.length !== data.processedCount ||
     sumOffers(offers) !== data.totalKopecks
@@ -109,17 +111,19 @@ export function hasInvoice(stage: Stage) {
   return stage === 'invoice' || stage === 'complete'
 }
 
-export function readScenario(query: string): Scenario {
+export function readScenario(query: string, defaults: Scenario = initial): Scenario {
   const params = new URLSearchParams(query)
-  const stage = stages.find((step) => step === params.get('stage')) ?? initial.stage
-  const payment = hasInvoice(stage) && params.get('payment') === 'paid' ? 'paid' : initial.payment
+  const stage = stages.find((step) => step === params.get('stage')) ?? defaults.stage
+  if (!hasInvoice(stage)) return { stage, payment: 'unpaid' }
+  const value = params.get('payment')
+  const payment = value === 'paid' || value === 'unpaid' ? value : defaults.payment
   return { stage, payment }
 }
 
-export function scenarioQuery(scenario: Scenario) {
+export function scenarioQuery(scenario: Scenario, defaults: Scenario = initial) {
   const params = new URLSearchParams()
-  if (scenario.stage !== initial.stage) params.set('stage', scenario.stage)
-  if (hasInvoice(scenario.stage) && scenario.payment !== initial.payment)
+  if (scenario.stage !== defaults.stage) params.set('stage', scenario.stage)
+  if (hasInvoice(scenario.stage) && scenario.payment !== defaults.payment)
     params.set('payment', scenario.payment)
   return params.size ? '?' + params.toString() : ''
 }
@@ -144,6 +148,7 @@ export function buildView({ stage, payment }: Scenario) {
     items,
     offers,
     unpriced,
+    shipments: shippingGroups(offers),
     stage,
     complete,
     payment: issued ? payment : null,
@@ -162,5 +167,21 @@ export function shippingGroups(offers: readonly Offer[]) {
     group.push(offer)
     groups.set(offer.shippingEta, group)
   }
-  return Array.from(groups, ([eta, lines]) => ({ eta, lines, total: sumOffers(lines) }))
+  // Compare only like-for-like ranges. Unknown dates are not a delay.
+  const ranges = Array.from(groups, ([eta, lines]) => ({
+    eta,
+    lines,
+    total: sumOffers(lines),
+    start: startDay(eta),
+  }))
+  const earliest = Math.min(...ranges.map((group) => group.start ?? Infinity))
+  return ranges.map((group) => ({
+    ...group,
+    later: group.start !== null && group.start > earliest,
+  }))
+}
+
+function startDay(eta: string | null) {
+  const days = eta?.match(/^(\d+)[-–]\d+ рабочих (?:дня|дней) после оплаты$/u)
+  return days ? Number(days[1]) : null
 }

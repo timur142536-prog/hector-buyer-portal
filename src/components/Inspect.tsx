@@ -51,7 +51,7 @@ export function Inspect({
             <IconChevronLeft aria-hidden />
           </button>
           <span aria-live="polite" aria-atomic="true">
-            {index + 1} из {count}
+            {index + 1} из {count} в заявке
             <span className="sr-only">. {item.clientName}</span>
           </span>
           <button className="icon-btn" aria-label="Следующая позиция" onClick={() => step(1)}>
@@ -77,7 +77,7 @@ export function Inspect({
                 <Description text={item.supplierName} emphasis={labels?.offered} />
                 {labels && (
                   <dd className="difference">
-                    Уточните материал у поставщика. Обозначения в заявке и предложении отличаются.
+                    Обозначения различаются. Уточните материал у поставщика до согласования.
                   </dd>
                 )}
               </div>
@@ -111,7 +111,7 @@ export function Inspect({
               </span>
               <strong>{money(item.lineTotalKopecks)}</strong>
             </div>
-            <Shipment line={item} />
+            <Shipment line={item} shipments={view.shipments} />
           </>
         ) : (
           <div className="detail-price">

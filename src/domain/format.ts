@@ -10,9 +10,10 @@ export function money(kopecks: number) {
   return formatter.format(kopecks / 100) + '\u00a0₽'
 }
 
-export function positions(n: number) {
+export function positions(n: number, form: 'object' | 'subject' = 'object') {
   const rule = plural.select(n)
-  return n + '\u00a0' + (rule === 'one' ? 'позицию' : rule === 'few' ? 'позиции' : 'позиций')
+  const singular = form === 'subject' ? 'позиция' : 'позицию'
+  return n + '\u00a0' + (rule === 'one' ? singular : rule === 'few' ? 'позиции' : 'позиций')
 }
 
 export function shipping(eta: string | null) {

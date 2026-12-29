@@ -20,7 +20,9 @@ export function RequestHeader({ view, onProgress }: { view: OrderView; onProgres
         <h2>
           {view.stage === 'received'
             ? 'Приняли ' + positions(total)
-            : 'Подобрали ' + count + ' из ' + positions(total)}
+            : view.complete
+              ? 'Подбор завершён'
+              : 'Подобрали ' + count + ' из ' + positions(total)}
         </h2>
         <button className="progress-link" onClick={onProgress} aria-haspopup="dialog">
           Ход заявки
@@ -29,11 +31,15 @@ export function RequestHeader({ view, onProgress }: { view: OrderView; onProgres
       <div
         className="progress"
         role="progressbar"
-        aria-label="Подобрано позиций"
-        aria-valuenow={count}
+        aria-label={view.complete ? 'Проверено позиций' : 'Подобрано позиций'}
+        aria-valuenow={view.complete ? total : count}
         aria-valuemin={0}
         aria-valuemax={total}
-        aria-valuetext={count + ' из ' + total}
+        aria-valuetext={
+          view.complete
+            ? 'В счёте ' + count + ', недоступно ' + view.unpriced.length
+            : count + ' из ' + total
+        }
       >
         {view.items.map((line) => (
           <span key={line.id} data-status={line.status} />
@@ -41,6 +47,15 @@ export function RequestHeader({ view, onProgress }: { view: OrderView; onProgres
       </div>
     </section>
   )
+}
+
+function invoiceDescription(view: OrderView) {
+  if (view.complete)
+    return 'Проверили все ' + positions(view.items.length) + '. В счёте только доступные товары.'
+  if (view.payment === 'paid') return 'Эти товары оплачены. Оставшуюся позицию согласуем отдельно.'
+  const extra = view.unpriced[0]?.clientName
+  if (!extra) return 'Все подобранные товары входят в счёт.'
+  return extra + ' пока не входит в счёт. Общая сумма заявки может вырасти.'
 }
 
 export function Invoice({ view }: { view: OrderView }) {
@@ -69,23 +84,19 @@ export function Invoice({ view }: { view: OrderView }) {
         {paid ? 'Оплачен' : 'Не оплачен'}
       </div>
       <strong className="invoice-total">{money(total)}</strong>
-      <p>
-        {complete
-          ? 'Подбор завершён. В счёте только доступные товары.'
-          : paid
-            ? 'Остальную позицию согласуем отдельно.'
-            : 'После подбора итог может измениться.'}
-      </p>
+      <p>{invoiceDescription(view)}</p>
       <a
         className="download"
         href={import.meta.env.BASE_URL + invoice.url.replace(/^\/+/, '')}
         download={invoice.filename}
       >
         <IconDownload size={26} stroke={2} aria-hidden />
-        Скачать счёт PDF
+        Скачать счёт (PDF)
       </a>
       <span className="invoice-note">
-        {paid ? 'Учебный PDF составлен до оплаты' : 'Учебный документ · Не для оплаты'}
+        {paid || complete
+          ? 'Учебный PDF со статусами на дату выставления'
+          : 'Учебный документ · Не для оплаты'}
       </span>
     </section>
   )
@@ -127,9 +138,16 @@ export function Timeline({
       <button className="summary-link buyer-link" onClick={onBuyer} aria-haspopup="dialog">
         Реквизиты покупателя <IconChevronRight size={21} aria-hidden />
       </button>
-      <button className="summary-link demo-link" onClick={onDemo} aria-haspopup="dialog">
+      <button
+        className="summary-link demo-link"
+        onClick={onDemo}
+        aria-label="Демо-сценарии"
+        aria-haspopup="dialog"
+      >
         <IconAdjustmentsHorizontal size={18} aria-hidden />
-        Сменить состояние
+        <span>
+          Демо<span className="demo-label">-сценарии</span>
+        </span>
       </button>
     </div>
   )

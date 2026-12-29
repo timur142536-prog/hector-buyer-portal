@@ -7,7 +7,7 @@ import {
 } from '@tabler/icons-react'
 import { art } from '../data/artwork'
 import type { Line, Offer, OrderView, Unpriced } from '../domain/order'
-import { money, productName, qty, shipping } from '../domain/format'
+import { materialLabels, money, productName, qty, shipping } from '../domain/format'
 
 type OnInspect = (id: number) => void
 
@@ -24,9 +24,12 @@ export function ProductImage({ id }: { id: number }) {
   )
 }
 
-export function Shipment({ line }: { line: Offer }) {
+type Deliveries = Pick<OrderView, 'shipments'>
+
+export function Shipment({ line, shipments }: { line: Offer } & Deliveries) {
+  const later = shipments.some((group) => group.eta === line.shippingEta && group.later)
   return (
-    <span className="shipment">
+    <span className="shipment" data-later={later}>
       <IconTruckDelivery size={21} stroke={1.7} aria-hidden />
       <span>
         <span className="sr-only">Отгрузка </span>
@@ -53,9 +56,7 @@ export function PendingBanner({ line, onInspect }: { line: Unpriced; onInspect: 
           {line.clientName} <span>·&nbsp; {qty(line)}</span>
         </strong>
         <span className="pending-note">
-          {unavailable
-            ? 'Подобрать не удалось. В счёт не входит.'
-            : 'Уточняем цену и срок. В счёт пока не входит.'}
+          {unavailable ? 'Подобрать не удалось. В счёт не входит.' : 'Уточняем цену и срок отгрузки.'}
         </span>
       </span>
       <IconChevronRight className="banner-arrow" stroke={2} size={21} aria-hidden />
@@ -63,8 +64,9 @@ export function PendingBanner({ line, onInspect }: { line: Unpriced; onInspect: 
   )
 }
 
-function Product({ line, onInspect }: { line: Line; onInspect: OnInspect }) {
+function Product({ line, onInspect, shipments }: { line: Line; onInspect: OnInspect } & Deliveries) {
   const offered = line.status === 'matched'
+  const labels = offered ? materialLabels(line.clientName, line.supplierName) : null
   const visual = art(line.id)
   return (
     <li>
@@ -87,6 +89,14 @@ function Product({ line, onInspect }: { line: Line; onInspect: OnInspect }) {
               </span>
             </span>
           )}
+          {labels && (
+            <span className="material-note">
+              Уточните материал{' '}
+              <span>
+                ({labels.requested}&nbsp;/&nbsp;{labels.offered})
+              </span>
+            </span>
+          )}
         </span>
         {offered ? (
           <>
@@ -94,7 +104,7 @@ function Product({ line, onInspect }: { line: Line; onInspect: OnInspect }) {
               <span className="price-equation">
                 {qty(line)} × {money(line.unitPriceKopecks)}
               </span>
-              <Shipment line={line} />
+              <Shipment line={line} shipments={shipments} />
             </span>
             <strong className="subtotal">{money(line.lineTotalKopecks)}</strong>
           </>
@@ -110,12 +120,13 @@ function Product({ line, onInspect }: { line: Line; onInspect: OnInspect }) {
 function ProductGroup({
   title,
   lines,
+  shipments,
   onInspect,
 }: {
   title: string
   lines: Line[]
   onInspect: OnInspect
-}) {
+} & Deliveries) {
   const first = lines[0]
   if (!first) return null
   return (
@@ -126,13 +137,13 @@ function ProductGroup({
         </h2>
         {first.status === 'matched' && (
           <button className="progress-link" onClick={() => onInspect(first.id)} aria-haspopup="dialog">
-            Сверить позиции
+            Сверить всю заявку
           </button>
         )}
       </div>
       <ul>
         {lines.map((line) => (
-          <Product line={line} onInspect={onInspect} key={line.id} />
+          <Product line={line} shipments={shipments} onInspect={onInspect} key={line.id} />
         ))}
       </ul>
     </section>
@@ -145,12 +156,14 @@ export function Products({ view, onInspect }: { view: OrderView; onInspect: OnIn
       <ProductGroup
         title={view.invoice ? 'В счёте' : 'Уже подобрали'}
         lines={view.offers}
+        shipments={view.shipments}
         onInspect={onInspect}
       />
       {view.unpriced.length > 1 && (
         <ProductGroup
           title={view.stage === 'received' ? 'В заявке' : 'Ещё подбираем'}
           lines={view.unpriced}
+          shipments={view.shipments}
           onInspect={onInspect}
         />
       )}

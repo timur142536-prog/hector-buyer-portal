@@ -109,6 +109,9 @@ test('Проверка данных находит рассогласовани�
       s.items[1]!.unitPriceKopecks = 0.01
     },
     (s: typeof source) => {
+      s.items[0]!.id = 0
+    },
+    (s: typeof source) => {
       s.items[2]!.id = s.items[0]!.id
     },
     (s: typeof source) => {
@@ -170,4 +173,40 @@ test('Статическая ссылка ведёт на оригинальны
     createHash('sha256').update(data).digest('hex'),
     '2ef1a0789df8505bd1e3615409a79b0af3f1978f07ba7931021730a383d8c7fd',
   )
+})
+
+test('Явный выбор оплаты сохраняется в ссылке при любом исходном статусе', () => {
+  for (const payment of ['paid', 'unpaid'] as const) {
+    const defaults = { ...initial, payment }
+    for (const stage of stages) {
+      for (const next of ['unpaid', 'paid'] as const) {
+        const requested = { stage, payment: next }
+        const expected = hasInvoice(stage) ? requested : { stage, payment: 'unpaid' }
+        assert.deepEqual(readScenario(scenarioQuery(requested, defaults), defaults), expected)
+        assert.deepEqual(readScenario('?stage=' + stage + '&payment=' + next, defaults), expected)
+      }
+    }
+    assert.deepEqual(readScenario('?payment=error', defaults), defaults)
+  }
+})
+
+test('Сроки сопоставляются в рабочих днях, неизвестные сроки не отмечаются как поздние', () => {
+  const { offers, shipments } = buildView(initial)
+  assert.deepEqual(
+    shipments.map((group) => group.later),
+    [false, true],
+  )
+  const first = offers[0]!
+  const groups = shippingGroups([
+    { ...first, shippingEta: '10–12 рабочих дней после оплаты' },
+    { ...first, shippingEta: null },
+    { ...first, shippingEta: 'По согласованию' },
+    first,
+  ])
+  assert.deepEqual(
+    groups.map((g) => g.later),
+    [true, false, false, false],
+  )
+  assert.equal(positions(1, 'subject'), '1\u00a0позиция')
+  assert.equal(positions(1), '1\u00a0позицию')
 })

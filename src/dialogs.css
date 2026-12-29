@@ -79,16 +79,35 @@ dialog::backdrop {
   color: #242424;
   background-color: #efeff0;
 }
+/* A longer product name should never move the paging controls. */
+.detail-dialog .dialog-panel {
+  height: 770px;
+}
+.detail-dialog .dialog-body {
+  flex: 1 1 0;
+}
 .detail {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
   animation: reveal 0.18s var(--motion);
 }
+.detail > * {
+  flex: none;
+}
 .detail figure {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   margin: 5px 0 0;
 }
 .detail .part-image {
-  height: clamp(100px, 17vh, 164px);
+  flex: 1 0 auto;
+  height: 0;
+  min-height: clamp(88px, 11vh, 120px);
+  max-height: 242px;
   max-width: 85%;
-  margin: 0 auto;
+  margin: auto;
 }
 .detail figcaption {
   margin-top: 14px;
@@ -175,6 +194,10 @@ mark {
   font-weight: 690;
   font-size: 17px;
 }
+.pager > span {
+  text-align: center;
+  font-size: clamp(14px, 4vw, 17px);
+}
 .pager button {
   min-width: 56px;
   min-height: 46px;
@@ -260,6 +283,10 @@ mark {
   font-weight: 440;
   margin-top: 3px;
   letter-spacing: -0.02em;
+}
+.shipment-group .shipping-names {
+  color: var(--ink);
+  line-height: 1.35;
 }
 .shipment-group:last-child,
 .progress-details > div:last-child {
@@ -414,8 +441,8 @@ legend {
     font-size: clamp(24px, 6.85vw, 30px);
     padding-bottom: 13px;
   }
-  .detail .part-image {
-    height: clamp(86px, 14vh, 139px);
+  .detail-dialog .dialog-panel {
+    height: 714px;
   }
   .detail-price {
     font-size: 17px;
@@ -442,7 +469,7 @@ legend {
 }
 @media (max-width: 365px), (max-height: 665px) {
   .detail .part-image {
-    height: 82px;
+    min-height: 82px;
   }
   .detail figcaption {
     font-size: 23px;

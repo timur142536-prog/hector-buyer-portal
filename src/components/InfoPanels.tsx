@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { IconCheck, IconCopy, IconTruckDelivery } from '@tabler/icons-react'
-import { hasInvoice, initial, order, shippingGroups, stageName, stages } from '../domain/order'
+import { hasInvoice, initial, order, stageName, stages } from '../domain/order'
 import type { OrderView, Scenario, Stage } from '../domain/order'
-import { money, positions, shipping } from '../domain/format'
+import { money, positions, productName, qty, shipping } from '../domain/format'
 import { Dialog } from './Dialog'
 
 type Close = { onClose: () => void }
@@ -68,21 +68,28 @@ const advice: Record<Stage, string> = {
   matching:
     'Подбираем товары и уточняем сроки. Уже можно сверить первые предложения. Когда подготовим счёт, он появится в кабинете.',
   invoice:
-    'Сверьте названия, размеры и количество. Можно скачать счёт за подобранные товары или дождаться ответа по оставшейся позиции.',
+    'Сверьте материал, размеры и количество. Счёт можно скачать сейчас или дождаться ответа по последней позиции.',
   complete:
     'Проверили все позиции. На одну из них нет предложения. Проверьте остальные товары и скачайте счёт.',
 }
 
-export function Progress({ view, onClose, onDemo }: Close & { view: OrderView; onDemo: () => void }) {
+export function Progress({
+  view,
+  onClose,
+  onInspect,
+}: Close & { view: OrderView; onInspect: (id: number) => void }) {
+  const first = view.items[0]
   const paid = view.payment === 'paid'
   return (
     <Dialog
       title="Ход заявки"
       onClose={onClose}
       footer={
-        <button className="action secondary" onClick={onDemo}>
-          Сменить состояние
-        </button>
+        first && (
+          <button className="action" onClick={() => onInspect(first.id)} aria-haspopup="dialog">
+            Сверить всю заявку
+          </button>
+        )
       }
     >
       <div className="guidance">
@@ -90,7 +97,7 @@ export function Progress({ view, onClose, onDemo }: Close & { view: OrderView; o
         <p>
           {paid
             ? view.complete
-              ? 'Счёт оплачен. Поставщики готовят товары к отгрузке. Дополнительных действий не требуется.'
+              ? 'Счёт оплачен. Сроки отгрузки указаны ниже. От вас больше ничего не требуется.'
               : 'Счёт оплачен. Уточняем оставшуюся позицию, её согласуем отдельно. Повторно платить не нужно.'
             : advice[view.stage]}
         </p>
@@ -105,7 +112,9 @@ export function Progress({ view, onClose, onDemo }: Close & { view: OrderView; o
           <dd>{view.offers.length}</dd>
         </div>
         <div>
-          <dt>{view.complete ? 'Недоступно' : 'В подборе'}</dt>
+          <dt>
+            {view.complete ? 'Недоступно' : view.stage === 'received' ? 'Ожидают подбора' : 'В подборе'}
+          </dt>
           <dd>{view.unpriced.length}</dd>
         </div>
         <div>
@@ -118,11 +127,17 @@ export function Progress({ view, onClose, onDemo }: Close & { view: OrderView; o
           <h3>
             <IconTruckDelivery aria-hidden size={24} stroke={1.8} /> Сроки отгрузки
           </h3>
-          {shippingGroups(view.offers).map((group) => (
-            <div className="shipment-group" key={group.eta ?? 'awaiting'}>
+          {view.shipments.map((group) => (
+            <div className="shipment-group" data-later={group.later} key={group.eta ?? 'awaiting'}>
               <span>
                 {shipping(group.eta)}
-                <small>{positions(group.lines.length)}</small>
+                <small>{positions(group.lines.length, 'subject')}</small>
+                {group.lines.length <= 2 &&
+                  group.lines.map((line) => (
+                    <small className="shipping-names" key={line.id}>
+                      {productName(line.clientName)} · {qty(line)}
+                    </small>
+                  ))}
               </span>
               <strong>{money(group.total)}</strong>
             </div>
@@ -153,7 +168,7 @@ export function Scenarios({
   const canPay = hasInvoice(selected)
   return (
     <Dialog
-      title="Состояния заявки"
+      title="Демо-сценарии"
       onClose={onClose}
       footer={
         <button
